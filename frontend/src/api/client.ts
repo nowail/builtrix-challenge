@@ -39,3 +39,18 @@ export async function getAvailableYears() {
   const { data } = await api.get('/filters/years')
   return data as { years: number[]; latest: number | null }
 }
+
+export async function getMonthlyMulti(year: number) {
+  const { data } = await api.get('/charts/monthly_multi', { params: { year } });
+  return data as { rows: any[]; keys: { key: string; name: string }[] };
+}
+
+export async function getDailyMulti(year: number, month: number) {
+  const { data } = await api.get('/charts/daily_multi', { params: { year, month } });
+  return data as { rows: any[]; keys: { key: string; name: string }[] };
+}
+
+export async function getHourlyMulti(date: string) {
+  const { data } = await api.get('/charts/hourly_multi', { params: { date_: date } });
+  return data as { rows: any[]; keys: { key: string; name: string }[] };
+}

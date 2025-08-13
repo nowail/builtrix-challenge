@@ -5,6 +5,9 @@ from datetime import date
 from ..db import get_db
 from ..models import Reading15m
 from ..services import aggregations as ag
+from ..services.aggregations import monthly_multi as ag_monthly_multi
+from ..services.aggregations import daily_multi as ag_daily_multi
+from ..services.aggregations import hourly_multi as ag_hourly_multi
 
 router = APIRouter(prefix="/charts", tags=["charts"])
 
@@ -54,3 +57,18 @@ def breakdown(year: int | None = Query(None), month: int | None = Query(None), d
     if year is None:
         year = get_latest_year(db)
     return ag.breakdown(db, year, month, day, cpe)
+
+
+@router.get("/monthly_multi")
+def monthly_multi(year: int, db: Session = Depends(get_db)):
+    return ag_monthly_multi(db, year)
+
+
+@router.get("/daily_multi")
+def daily_multi(year: int, month: int, db: Session = Depends(get_db)):
+    return ag_daily_multi(db, year, month)
+
+
+@router.get("/hourly_multi")
+def hourly_multi(date_: date, db: Session = Depends(get_db)):
+    return ag_hourly_multi(db, date_)

@@ -1,107 +1,160 @@
 import { useEffect, useState } from 'react'
-import { getBuildings, getMonthly, getDaily, getQuarterHour, getBreakdown, getAvailableYears } from '../api/client'
+import {
+  getBuildings, getMonthly, getDaily, getQuarterHour, getBreakdown, getAvailableYears,
+  getMonthlyMulti, getDailyMulti, getHourlyMulti
+} from '../api/client'
 import MapWidget from '../components/MapWidget'
 import BarWidget from '../components/BarWidget'
 import PieWidget from '../components/PieWidget'
 import Filters from '../components/Filters'
-import DailyHeatmap from '../components/DailyHeatmap';
-import LineWidget from '../components/LineWidget';
+import DailyHeatmap from '../components/DailyHeatmap'
+import LineWidget from '../components/LineWidget'
+import MultiBarWidget from '../components/MultiBarWidget'
+import MultiLineWidget from '../components/MultiLineWidget'
+
+type BarPoint = { label: string; value: number }
 
 export default function Dashboard(){
   const [buildings, setBuildings] = useState<any[]>([])
-  const [availableYears, setAvailableYears] = useState<number[]>([])
-  const [year, setYear] = useState<number | null>(null)
   const [cpe, setCpe] = useState<string>('all')
 
-  const [monthly, setMonthly] = useState<any[]>([])
-  const [daily, setDaily] = useState<any[]>([])
-  const [qh, setQh] = useState<any[]>([])
-  const [pie, setPie] = useState<any[]>([])
+  const [availableYears, setAvailableYears] = useState<number[]>([])
+  const [year, setYear] = useState<number | null>(null)
 
+  // single-series states
+  const [monthly, setMonthly] = useState<BarPoint[]>([])
+  const [daily, setDaily] = useState<BarPoint[]>([])
+  const [qh, setQh] = useState<{ ts: string; value: number }[]>([])
+
+  // multi-series states
+  const [monthlyG, setMonthlyG] = useState<{ rows:any[]; keys:{key:string;name:string}[] }>({ rows: [], keys: [] })
+  const [dailyG, setDailyG] = useState<{ rows:any[]; keys:{key:string;name:string}[] }>({ rows: [], keys: [] })
+  const [hourlyG, setHourlyG] = useState<{ rows:any[]; keys:{key:string;name:string}[] }>({ rows: [], keys: [] })
+
+  const [pie, setPie] = useState<{ label: string; value: number }[]>([])
   const [pickedMonth, setPickedMonth] = useState<number | null>(null)
   const [pickedDay, setPickedDay] = useState<string | null>(null)
 
+  // bootstrap
+  useEffect(() => { (async () => { setBuildings(await getBuildings()) })() }, [])
   useEffect(() => { (async () => {
-    const b = await getBuildings(); setBuildings(b)
+    try {
+      const { years, latest } = await getAvailableYears()
+      setAvailableYears(years || []); setYear(latest ?? (years?.[years.length-1] ?? null))
+    } catch {
+      const fb = [2021, 2022, 2023]; setAvailableYears(fb); setYear(2023)
+    }
   })() }, [])
 
-  // Load available years and set default
-  useEffect(() => {
-    getAvailableYears()
-      .then(({ years, latest }) => {
-        setAvailableYears(years);
-        setYear(latest ?? years[years.length - 1] ?? null);
-      })
-      .catch(() => {
-        // fallback if endpoint unavailable
-        setAvailableYears([2021, 2022, 2023]);
-        setYear(2023);
-      });
-  }, []);
-
-  // Load chart data when year changes
+  // year or building change
   useEffect(() => { (async () => {
-    if (year === null) return;
-    
-    const m = await getMonthly(year, cpe); setMonthly(m)
-    const defaultMonth = (m[m.length-1]?.label) ? parseInt(m[m.length-1].label) : 1
-    const mo = pickedMonth ?? defaultMonth
-    const d = await getDaily(year, mo, cpe); setDaily(d)
-    const lastDay = d[d.length-1]?.label
-    if (lastDay) {
-      const q = await getQuarterHour(lastDay, cpe); setQh(q)
-      const pb = await getBreakdown({ year, month: mo, day: new Date(lastDay).getDate(), cpe }); setPie(pb.slices)
+    if (year === null) return
+    setPickedMonth(null); setPickedDay(null)
+    setDaily([]); setQh([])
+    setDailyG({ rows: [], keys: [] }); setHourlyG({ rows: [], keys: [] })
+
+    if (cpe === 'all') {
+      // multi: monthly grouped
+      const m = await getMonthlyMulti(year); setMonthlyG(m)
+      const lastMo = m.rows.length ? parseInt(m.rows[m.rows.length-1].label, 10) : 1
+      setPickedMonth(lastMo)
+      // pie (month scope)
+      const pb = await getBreakdown({ year, month: lastMo, cpe: 'all' }); setPie(pb.slices)
     } else {
-      const pb = await getBreakdown({ year, cpe }); setPie(pb.slices)
+      // single: monthly for one cpe
+      const m = await getMonthly(year, cpe); setMonthly(m)
+      const lastMo = m.length ? parseInt(m[m.length-1].label, 10) : 1
+      setPickedMonth(lastMo)
+      const pb = await getBreakdown({ year, month: lastMo, cpe }); setPie(pb.slices)
     }
   })() }, [year, cpe])
 
-  const onMonthClick = async (label: string) => {
-    if (year === null) return;
-    const mo = parseInt(label); setPickedMonth(mo)
-    const d = await getDaily(year, mo, cpe); setDaily(d)
-    const pb = await getBreakdown({ year, month: mo, cpe }); setPie(pb.slices)
+  // month change
+  useEffect(() => { (async () => {
+    if (year === null || pickedMonth === null) return
+    setPickedDay(null); setQh([]); setHourlyG({ rows: [], keys: [] })
+
+    if (cpe === 'all') {
+      const d = await getDailyMulti(year, pickedMonth); setDailyG(d)
+      const pb = await getBreakdown({ year, month: pickedMonth, cpe: 'all' }); setPie(pb.slices)
+    } else {
+      const d = await getDaily(year, pickedMonth, cpe); setDaily(d)
+      const pb = await getBreakdown({ year, month: pickedMonth, cpe }); setPie(pb.slices)
+    }
+  })() }, [pickedMonth, year, cpe])
+
+  // handlers
+  const onMonthClick = (label: string) => {
+    const mo = parseInt(label, 10); if (!Number.isNaN(mo)) setPickedMonth(mo)
   }
 
-  const onDayClick = async (label: string) => {
-    if (year === null) return;
-    setPickedDay(label)
-    const q = await getQuarterHour(label, cpe); setQh(q)
-    const date = new Date(label)
-    const pb = await getBreakdown({ year, month: date.getMonth()+1, day: date.getDate(), cpe }); setPie(pb.slices)
+  const onDayClick = async (isoDate: string) => {
+    if (year === null) return
+    setPickedDay(isoDate)
+
+    if (cpe === 'all') {
+      // multi: hourly (per building)
+      const hg = await getHourlyMulti(isoDate); setHourlyG(hg)
+      const dt = new Date(isoDate)
+      const pb = await getBreakdown({ year, month: dt.getMonth()+1, day: dt.getDate(), cpe: 'all' }); setPie(pb.slices)
+    } else {
+      // single: 15-min line
+      const q = await getQuarterHour(isoDate, cpe); setQh(q)
+      const dt = new Date(isoDate)
+      const pb = await getBreakdown({ year, month: dt.getMonth()+1, day: dt.getDate(), cpe }); setPie(pb.slices)
+    }
   }
 
-  const onPickBuilding = (c: string) => setCpe(c)
+  const onPickBuilding = (newCpe: string) => setCpe(newCpe?.toLowerCase?.() === 'all' ? 'all' : newCpe)
+
+  const monthForHeatmap =
+    pickedMonth ?? (monthly.length ? parseInt(monthly[monthly.length - 1].label, 10) : 1)
 
   return (
     <div>
-      <Filters year={year || 2023} setYear={setYear} cpe={cpe} setCpe={setCpe} buildings={buildings} />
-      {/* Year */}
-      <select
-        value={year ?? ""}
-        onChange={e => setYear(Number(e.target.value))}
-        disabled={!availableYears.length}
-      >
-        {availableYears.map((y: number) => (
-          <option key={y} value={y}>{y}</option>
-        ))}
-      </select>
+      <Filters
+        year={year ?? availableYears[availableYears.length - 1] ?? 2023}
+        setYear={setYear as any}
+        cpe={cpe}
+        setCpe={setCpe}
+        buildings={buildings}
+      />
+
       <div className="row" style={{ marginTop: 12 }}>
         <MapWidget buildings={buildings} onPick={onPickBuilding} />
         <PieWidget title="Energy Source Breakdown" data={pie} />
       </div>
+
       <div className="row" style={{ marginTop: 12 }}>
-        <BarWidget title="Monthly Consumption (kWh)" data={monthly} onBarClick={onMonthClick} />
-        <DailyHeatmap
-          title="Daily Consumption (kWh) – Week × Weekday"
-          data={daily}
-          year={year || 2023}
-          month={(pickedMonth ?? (monthly.length ? parseInt(monthly[monthly.length - 1].label) : 1))}
-          onDayClick={onDayClick}
-        />
+        {cpe === 'all' ? (
+          <MultiBarWidget title="Monthly Consumption (kWh) — All Buildings"
+                          rows={monthlyG.rows} keys={monthlyG.keys} />
+        ) : (
+          <BarWidget title="Monthly Consumption (kWh)"
+                     data={monthly} onBarClick={onMonthClick} />
+        )}
+
+        {cpe === 'all' ? (
+          <MultiBarWidget title={`Daily Consumption (kWh) — ${pickedMonth ?? ''}/${year}`}
+                          rows={dailyG.rows} keys={dailyG.keys} />
+        ) : (
+          <DailyHeatmap
+            title="Daily Consumption (kWh) – Week × Weekday"
+            data={daily}
+            year={year ?? 2023}
+            month={monthForHeatmap}
+            onDayClick={onDayClick}
+          />
+        )}
       </div>
-      <div style={{ marginTop: 12 }}>
-        <LineWidget title="15-minute Consumption" data={qh} />
+
+      <div className="card" style={{ marginTop: 12 }}>
+        {cpe === 'all' ? (
+          <MultiLineWidget title={pickedDay ? `Hourly Consumption — ${pickedDay}` : "Hourly Consumption (pick a day)"}
+                           rows={hourlyG.rows} keys={hourlyG.keys} />
+        ) : (
+          <LineWidget title="15-minute Consumption" data={qh} />
+        )}
       </div>
     </div>
   )

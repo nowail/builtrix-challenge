@@ -1,16 +1,17 @@
 * { box-sizing: border-box; }
-body { margin: 0; font-family: system-ui, sans-serif; background: #0b1020; color: #e9ecf1; }
-a { color: #7cc4ff }
-.sidebar { width: 240px; background: #0f172a; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #f8fafc; color: #1e293b; }
+a { color: #3b82f6 }
+.sidebar { width: 240px; background: #ffffff; padding: 16px; display: flex; flex-direction: column; gap: 12px; border-right: 1px solid #e2e8f0; }
 .app { display: grid; grid-template-columns: 240px 1fr; height: 100vh; }
-.header { display:flex; justify-content:space-between; align-items:center; padding: 12px 16px; border-bottom: 1px solid #1e293b; background: #111827; }
-.content { padding: 16px; overflow: auto; }
-.card { background: #0f172a; border: 1px solid #1e293b; border-radius: 14px; padding: 12px; }
-.row { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.header { display:flex; justify-content:space-between; align-items:center; padding: 12px 16px; border-bottom: 1px solid #e2e8f0; background: #ffffff; }
+.content { padding: 16px; overflow: auto; background: #f8fafc; }
+.card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px; box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06); }
+.row { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .filters { display:flex; gap: 8px; align-items:center; }
-input, select, button { background:#111827; color:#e5e7eb; border:1px solid #374151; padding:8px 10px; border-radius:10px; }
-button.primary { background:#2563eb; border:none; }
-.legend { font-size: 12px; opacity: .8 }
+input, select, button { background:#ffffff; color:#374151; border:1px solid #d1d5db; padding:8px 12px; border-radius:8px; }
+button.primary { background:#3b82f6; border:none; color: white; }
+button.primary:hover { background:#2563eb; }
+.legend { font-size: 12px; opacity: .7; color: #6b7280; }
 .map { height: 360px; border-radius: 12px; overflow: hidden; }
 
 .heatmap-cell {
@@ -27,7 +28,7 @@ button.primary { background:#2563eb; border:none; }
 }
 .heatmap-cell:not(:disabled):hover {
   transform: scale(1.05);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, .2);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, .2);
 }
 .heatmap-legend {
   display: flex;
@@ -39,39 +40,42 @@ button.primary { background:#2563eb; border:none; }
   flex: 1;
   height: 8px;
   border-radius: 999px;
-  background: linear-gradient(to right, hsl(215 85% 92%), hsl(215 85% 35%));
-  border: 1px solid #1f2937;
+  background: linear-gradient(to right, #c7f9cc, #ef4444);
+  border: 1px solid #e2e8f0;
 }
 
 .heatmap-grid {
   display: grid;
-  grid-template-rows: repeat(7, 16px);
   gap: 6px 6px;
   align-items: center;
 }
 
 .hm {
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
-  border: 1px solid #1f2937;
-  background: #0b1220; /* base */
-  padding: 0;
-  cursor: pointer;
+  width: 16px; height: 16px;
+  border-radius: 3px;
+  border: 1px solid #e2e8f0;
+  padding: 0; cursor: pointer;
   transition: transform .06s ease-in-out, box-shadow .06s ease-in-out;
 }
-.hm:hover {
-  transform: scale(1.25);
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, .25);
-}
+.hm:hover { transform: scale(1.25); box-shadow: 0 0 0 2px rgba(59,130,246,.25); }
 
-/* 6-level blue ramp (0..5) */
-.hm-l0 { background: #0b1220; border-color:#1f2937; } /* empty/zero */
-.hm-l1 { background: rgba(28, 154, 214, 0.2); }
-.hm-l2 { background: rgba(28, 154, 214, 0.4); }
-.hm-l3 { background: rgba(28, 154, 214, 0.6); }
-.hm-l4 { background: rgba(28, 154, 214, 0.8); }
-.hm-l5 { background: rgb(28, 154, 214); }
+/* green → yellow → orange → red */
+.hm-l0 { background: #f1f5f9; border-color:#e2e8f0; } /* zero/no data */
+.hm-l1 { background: #c7f9cc; }  /* light green */
+.hm-l2 { background: #80ed99; }  /* green */
+.hm-l3 { background: #f9f871; }  /* yellow */
+.hm-l4 { background: #f59e0b; }  /* orange */
+.hm-l5 { background: #ef4444; }  /* red */
 
 .legend-swatches { display:flex; gap:6px; }
-.legend-swatches .hm { width: 16px; height: 16px; pointer-events: none; }
+.legend-swatches .hm { pointer-events:none; }
+
+/* Mobile responsiveness */
+@media (max-width: 768px) {
+  .row {
+    display: block;          /* stack widgets vertically */
+  }
+  .card { margin-bottom: 12px; }
+  .app { grid-template-columns: 1fr; }
+  .sidebar { width: 100%; }
+}

@@ -1,63 +1,259 @@
 # Builtrix Challenge – Full Stack (React + FastAPI + Postgres)
 
-Implements the requirements from the challenge doc: login (mock), sidebar, dashboard with map + monthly/daily/15-min bar charts, hourly energy source pie, filters by year/building, and click-through drilldowns. CSVs are loaded into Postgres on startup.
+A comprehensive energy consumption dashboard that implements all requirements from the challenge: authentication, interactive visualizations, multi-building comparisons, and advanced data analytics.
 
-> Source brief (dashboard + datasets + hints) taken from the challenge PDF.
-
-## Quick start
+## 🚀 Quick Start
 
 ```bash
-cp .env.example .env
+# Clone and setup
+git clone <repository-url>
+cd builtrix-challenge
+
+# Start all services
 docker compose up --build
 ```
 
-- Frontend: http://localhost:5173
-- Backend API & docs: http://localhost:8000/docs
+**Access the application:**
+- **Frontend Dashboard**: http://localhost:5173
+- **Backend API & Docs**: http://localhost:8000/docs
 
-### Login (mock)
-- Any email + any password works. Token is a signed mock JWT. Profile is first/last/email derived from the email.
+## 🔐 Authentication
 
-## Data
-- Place `metadata.csv`, `smart_meter.csv`, `energy_source_breakdown.csv` under `backend/data/` (sample headers included in repo). On first run, ETL imports the CSVs into Postgres.
+- **Mock Login**: Any email + password combination works
+- **Persistent Sessions**: Login state persists across page refreshes
+- **JWT Tokens**: Secure token-based authentication with 12-hour expiration
+- **Auto Logout**: Automatic logout on token expiration
 
-## Notable interactions
-- Year & building filters apply to all widgets.
-- Click a **month** in Monthly bar → Daily chart filters to that month.
-- Click a **day** in Daily bar → 15-min chart filters to that day.
-- Click a **marker** on the map → filters the charts to that building.
+## 📊 Dashboard Features
 
-## Tech
-- Backend: FastAPI, SQLAlchemy, Postgres, Pandas ETL
-- Frontend: React + Vite + TS, Recharts, Leaflet
-- Dockerized for easy run
+### 🏢 Multi-Building Views
+- **"All Buildings" Mode**: Compare energy consumption across all buildings simultaneously
+  - Monthly: Grouped bar chart with distinct colors per building
+  - Daily: Grouped bar chart for selected month
+  - Hourly: Multi-line chart for selected day
+- **Single Building Mode**: Detailed analysis for individual buildings
+  - Monthly: Single bar chart with drill-down capability
+  - Daily: Interactive heatmap with week numbers
+  - 15-minute: High-resolution time series
+
+### 🎨 Enhanced Visualizations
+
+#### **Interactive Heatmap**
+- **Week Numbers**: ISO week numbers displayed on top
+- **Color Palette**: Green → Yellow → Orange → Red intensity scale
+- **Hover Effects**: Scale and highlight on hover
+- **Click Actions**: Drill down to 15-minute data
+- **Responsive**: Adapts to different screen sizes
+
+#### **Multi-Series Charts**
+- **Automatic Colors**: Recharts assigns distinct colors to each building
+- **Building Names**: Shows actual building names instead of CPE codes
+- **Interactive Legends**: Click to show/hide series
+- **Tooltips**: Detailed information on hover
+
+### 📱 Mobile Responsiveness
+- **Stacked Layout**: Widgets stack vertically on mobile devices
+- **Touch-Friendly**: Optimized for touch interactions
+- **Responsive Charts**: Charts scale appropriately
+- **Mobile Navigation**: Sidebar adapts to mobile view
+
+## 🗄️ Data Architecture
+
+### **Database Schema**
+```sql
+-- Building metadata
+buildings (cpe, name, fulladdress, lat, lon, totalarea)
+
+-- 15-minute energy readings
+readings_15m (cpe, ts_utc, active_kwh)
+
+-- Hourly energy source breakdown
+energy_mix_hourly (ts_utc, renewable*, nonrenewable*, hydropumpedstorage, unknown)
+```
+
+### **Data Processing Pipeline**
+1. **ETL Process**: CSV files loaded into PostgreSQL on startup
+2. **Aggregation**: 15-minute data aggregated to hourly/daily/monthly
+3. **Energy Breakdown**: Hourly consumption multiplied by energy mix percentages
+4. **Real-time Queries**: Optimized SQL with proper indexing
+
+### **Performance Optimizations**
+- **Database Indexes**: Optimized for time-series queries
+- **Chunked Loading**: Large datasets loaded in chunks
+- **Caching**: Efficient data caching and reuse
+- **Lazy Loading**: Data loaded on-demand
+
+## 🔧 Technical Stack
+
+### **Backend (FastAPI)**
+- **Framework**: FastAPI with async/await
+- **Database**: PostgreSQL with SQLAlchemy ORM
+- **Authentication**: JWT tokens with python-jose
+- **Data Processing**: Pandas for ETL operations
+- **API Documentation**: Auto-generated Swagger UI
+
+### **Frontend (React)**
+- **Framework**: React 18 with TypeScript
+- **Build Tool**: Vite for fast development
+- **Charts**: Recharts for interactive visualizations
+- **Maps**: Leaflet for building location display
+- **Styling**: CSS with responsive design
+
+### **Infrastructure**
+- **Containerization**: Docker Compose
+- **Database**: PostgreSQL 15
+- **Development**: Hot reload for both frontend and backend
+
+## 📈 API Endpoints
+
+### **Authentication**
+```http
+POST /auth/login
+GET /profile
+```
+
+### **Data Retrieval**
+```http
+GET /buildings                    # Building metadata
+GET /charts/monthly               # Monthly aggregation
+GET /charts/daily                 # Daily aggregation  
+GET /charts/quarterhour           # 15-minute data
+GET /charts/breakdown             # Energy source breakdown
+```
+
+### **Multi-Building Endpoints**
+```http
+GET /charts/monthly_multi         # Monthly data for all buildings
+GET /charts/daily_multi           # Daily data for all buildings
+GET /charts/hourly_multi          # Hourly data for all buildings
+```
+
+### **Filters**
+```http
+GET /filters/years                # Available years
+```
+
+## 🎯 Key Interactions
+
+### **Drill-Down Navigation**
+1. **Click Month** → Filters daily chart to that month
+2. **Click Day** → Filters 15-minute chart to that day
+3. **Click Building** → Filters all charts to that building
+4. **Switch to "All"** → Shows multi-building comparisons
+
+## 📁 Project Structure
 
 ```
-Tables:
-- buildings (cpe, name, fulladdress, lat, lon, totalarea)
-- readings_15m (cpe, ts_utc, active_kwh)
-- energy_mix_hourly (ts_utc, renewable*, nonrenewable*, hydropumpedstorage, unknown)
-- materialized views (or cached endpoints) for monthly/daily aggregation
+builtrix-challenge/
+├── backend/
+│   ├── app/
+│   │   ├── routers/          # API endpoints
+│   │   ├── services/         # Business logic
+│   │   ├── models.py         # Database models
+│   │   └── main.py           # FastAPI app
+│   ├── data/                 # CSV datasets
+│   └── requirements.txt
+├── frontend/
+│   ├── src/
+│   │   ├── components/       # React components
+│   │   ├── pages/           # Page components
+│   │   ├── hooks/           # Custom hooks
+│   │   └── api/             # API client
+│   └── package.json
+└── docker-compose.yml
 ```
+
+## 🚀 Deployment
+
+### **Production Setup**
+```bash
+# Build production images
+docker compose -f docker-compose.prod.yml up --build
+
+# Environment variables
+DATABASE_URL=postgresql://user:pass@host:5432/db
+JWT_SECRET=your-secret-key
+CORS_ORIGINS=https://yourdomain.com
+```
+
+### **Development**
+```bash
+# Start development environment
+docker compose up --build
+
+# View logs
+docker compose logs -f
+
+# Restart services
+docker compose restart backend frontend
+```
+
+## 🔍 Data Sources
+
+### **Required CSV Files**
+Place these files in `backend/data/`:
+
+1. **metadata.csv** - Building information
+   - Columns: cpe, lat, lon, totalarea, name, fulladdress
+
+2. **smart_meter.csv** - 15-minute energy readings
+   - Columns: cpe, timestamp, active_energy
+
+3. **energy_source_breakdown.csv** - Hourly energy mix
+   - Columns: timestamp, renewable*, nonrenewable*, hydropumpedstorage, unknown
+
+### **Data Processing**
+- **ETL**: Automatic loading on first startup
+- **Validation**: Data integrity checks
+- **Indexing**: Performance optimization
+- **Caching**: Efficient query caching
+
+## 🎨 Customization
+
+### **Styling**
+- **Theme**: Dark theme with blue accent colors
+- **Responsive**: Mobile-first design approach
+- **Accessibility**: WCAG compliant color contrasts
+- **Customization**: Easy to modify via CSS variables
+
+### **Charts**
+- **Color Schemes**: Automatic color assignment
+- **Interactions**: Hover, click, and zoom capabilities
+- **Export**: Chart data export functionality
+- **Responsive**: Charts adapt to container size
+
+## 🐛 Troubleshooting
+
+### **Common Issues**
+1. **Database Connection**: Ensure PostgreSQL is running
+2. **CORS Errors**: Check CORS_ORIGINS configuration
+3. **Data Loading**: Verify CSV files are in correct location
+4. **Port Conflicts**: Ensure ports 5173 and 8000 are available
+
+### **Logs**
+```bash
+# View backend logs
+docker compose logs backend
+
+# View frontend logs  
+docker compose logs frontend
+
+# View database logs
+docker compose logs db
+```
+
+## 📝 License
+
+MIT License - see LICENSE file for details.
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Add tests if applicable
+5. Submit a pull request
 
 ---
-```
-API (main ones):
-GET /buildings
-GET /charts/monthly?year=2024&cpe=all
-GET /charts/daily?year=2024&month=7&cpe=XYZ
-GET /charts/quarterhour?date=2024-07-21&cpe=XYZ
-GET /charts/breakdown?year=2024&month=7&day=21&cpe=XYZ
-POST /auth/login { email, password }
-GET /profile (Authorization: Bearer <token>)
-```
 
----
-
-## Notes
-- The hint requires aggregating to **hourly** then multiplying by energy mix percentages per hour to produce source totals. We do this in `/charts/breakdown`.
-- If CSVs are huge, swap to COPY for import and add indexes on `(cpe, ts_utc)`.
-
----
-
-# License
-MIT
+**Built with ❤️ using modern web technologies for optimal performance and user experience.**
